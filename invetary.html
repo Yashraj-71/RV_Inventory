@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RV Sweets & Restaurant - Inventory</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { background: #f4f6f9; padding: 20px; }
+  .header {
+    background: linear-gradient(135deg, #d35400, #e67e22);
+    color: white; padding: 20px; border-radius: 10px;
+    text-align: center; margin-bottom: 20px;
+  }
+  .header h1 { font-size: 26px; }
+  .header p { font-size: 14px; opacity: 0.9; }
+
+  .alert-box {
+    background: #fff3cd; border: 2px solid #ffc107;
+    color: #856404; padding: 15px; border-radius: 8px;
+    margin-bottom: 20px; display: none;
+  }
+  .alert-box.show { display: block; }
+  .alert-box h3 { margin-bottom: 8px; }
+  .alert-box ul { margin-left: 20px; }
+
+  .form-box {
+    background: white; padding: 20px; border-radius: 10px;
+    margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  .form-box input {
+    padding: 10px; margin: 5px; border: 1px solid #ccc;
+    border-radius: 5px; font-size: 14px;
+  }
+  .btn {
+    background: #d35400; color: white; border: none;
+    padding: 10px 20px; border-radius: 5px; cursor: pointer;
+    font-size: 14px;
+  }
+  .btn:hover { background: #a04000; }
+  .btn-del { background: #c0392b; padding: 6px 12px; }
+  .btn-add { background: #27ae60; padding: 6px 12px; }
+  .btn-minus { background: #e67e22; padding: 6px 12px; }
+
+  table {
+    width: 100%; background: white; border-collapse: collapse;
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  th { background: #2c3e50; color: white; padding: 12px; }
+  td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; }
+  tr.low-stock { background: #ffe6e6; }
+  .badge {
+    padding: 4px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: bold;
+  }
+  .badge-ok { background: #d4edda; color: #155724; }
+  .badge-low { background: #f8d7da; color: #721c24; }
+  .qty-input {
+    width: 60px; padding: 6px; border: 1px solid #ccc;
+    border-radius: 5px; text-align: center;
+  }
+  .action-cell { display: flex; gap: 5px; justify-content: center; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1> RV Sweets & Restaurant </h1>
+    <p>Raw Material Inventory Management</p>
+  </div>
+
+  <!-- Alert Box -->
+  <div class="alert-box" id="alertBox">
+    <h3>⚠️ LOW STOCK ALERT! (Less than 3 left)</h3>
+    <ul id="alertList"></ul>
+  </div>
+
+  <!-- Add Item Form -->
+  <div class="form-box">
+    <h3 style="margin-bottom:10px;">➕ Add New Item</h3>
+    <input type="text" id="itemName" placeholder="Item Name (e.g. Sugar)">
+    <input type="number" id="itemQty" placeholder="Quantity">
+    <input type="text" id="itemUnit" placeholder="Unit (Kg/Litre)">
+    <button class="btn" onclick="addItem()">Save Item</button>
+  </div>
+
+  <!-- Inventory Table -->
+  <table>
+    <thead>
+      <tr>
+        <th>Item Name</th>
+        <th>Current Stock</th>
+        <th>Unit</th>
+        <th>Manage Usage</th>
+        <th>Status</th>
+        <th>Delete</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+<script>
+  // Load saved data or start fresh
+  let inventory = JSON.parse(localStorage.getItem('rvInventory')) || [
+    { name: "Sugar", qty: 50, unit: "Kg" },
+    { name: "Milk", qty: 25, unit: "Litre" },
+    { name: "Paneer", qty: 2, unit: "Kg" },
+    { name: "Ghee", qty: 1, unit: "Kg" }
+  ];
+
+  const LOW_LIMIT = 3; // Alert when less than 3
+
+  function saveData() {
+    localStorage.setItem('rvInventory', JSON.stringify(inventory));
+  }
+
+  function addItem() {
+    const name = document.getElementById('itemName').value.trim();
+    const qty = parseFloat(document.getElementById('itemQty').value);
+    const unit = document.getElementById('itemUnit').value.trim() || "Unit";
+
+    if (!name || isNaN(qty)) {
+      alert("Please enter item name and quantity!");
+      return;
+    }
+
+    const existing = inventory.find(i => i.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      existing.qty = qty;
+      existing.unit = unit;
+    } else {
+      inventory.push({ name, qty, unit });
+    }
+
+    saveData();
+    render();
+
+    document.getElementById('itemName').value = '';
+    document.getElementById('itemQty').value = '';
+    document.getElementById('itemUnit').value = '';
+  }
+
+  // ADD stock (when you buy more)
+  function addStock(index) {
+    const input = document.getElementById('qty_' + index);
+    const amount = parseFloat(input.value);
+    if (isNaN(amount) || amount <= 0) {
+      alert("Enter a valid quantity to add!");
+      return;
+    }
+    inventory[index].qty += amount;
+    input.value = '';
+    saveData();
+    render();
+  }
+
+  // MINUS stock (when you use an item)
+  function useStock(index) {
+    const input = document.getElementById('qty_' + index);
+    const amount = parseFloat(input.value);
+    if (isNaN(amount) || amount <= 0) {
+      alert("Enter a valid quantity to use!");
+      return;
+    }
+    if (amount > inventory[index].qty) {
+      alert("Not enough stock! You only have " + inventory[index].qty + " " + inventory[index].unit);
+      return;
+    }
+    inventory[index].qty -= amount;
+    input.value = '';
+    saveData();
+    render();
+  }
+
+  function deleteItem(index) {
+    if (confirm("Delete this item?")) {
+      inventory.splice(index, 1);
+      saveData();
+      render();
+    }
+  }
+
+  function render() {
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    let lowItems = [];
+
+    inventory.forEach((item, index) => {
+      const isLow = item.qty < LOW_LIMIT;
+      if (isLow) lowItems.push(`${item.name} — only ${item.qty} ${item.unit} left!`);
+
+      tbody.innerHTML += `
+        <tr class="${isLow ? 'low-stock' : ''}">
+          <td><b>${item.name}</b></td>
+          <td style="font-size:18px;"><b>${item.qty}</b></td>
+          <td>${item.unit}</td>
+          <td>
+            <div class="action-cell">
+              <input type="number" id="qty_${index}" class="qty-input" placeholder="Qty">
+              <button class="btn btn-add" onclick="addStock(${index})">+ Add</button>
+              <button class="btn btn-minus" onclick="useStock(${index})">− Use</button>
+            </div>
+          </td>
+          <td>
+            <span class="badge ${isLow ? 'badge-low' : 'badge-ok'}">
+              ${isLow ? '⚠️ LOW - ORDER NOW' : '✅ OK'}
+            </span>
+          </td>
+          <td><button class="btn btn-del" onclick="deleteItem(${index})">Delete</button></td>
+        </tr>
+      `;
+    });
+
+    const alertBox = document.getElementById('alertBox');
+    const alertList = document.getElementById('alertList');
+    if (lowItems.length > 0) {
+      alertBox.classList.add('show');
+      alertList.innerHTML = lowItems.map(i => `<li>${i}</li>`).join('');
+    } else {
+      alertBox.classList.remove('show');
+    }
+  }
+
+  render();
+</script>
+
+</body>
+</html>
